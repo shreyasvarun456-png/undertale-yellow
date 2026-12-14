@@ -95,6 +95,31 @@
       #pauseMenu button:hover { filter: brightness(1.15); }
       #pauseMenu button:active { filter: brightness(0.85); }
       #pauseMenu button[hidden] { display: none; }
+
+      /* iPad / touchscreen controls */
+      #touchControls {
+        display: none; position: fixed; inset: auto 0 max(18px, env(safe-area-inset-bottom)) 0;
+        z-index: 20; padding: 12px 18px; justify-content: space-between; align-items: end;
+        pointer-events: none; touch-action: none; user-select: none; -webkit-user-select: none;
+      }
+      @media (pointer: coarse), (hover: none) {
+        #touchControls { display: flex; }
+      }
+      .touchPad { display: grid; grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(2, 58px); gap: 5px; }
+      .touchActions { display: flex; gap: 12px; align-items: end; padding-bottom: 4px; }
+      .touchKey {
+        pointer-events: auto; width: 58px; height: 58px; border: 2px solid #fff;
+        border-radius: 13px; background: rgba(35, 30, 45, .82); color: white;
+        font: bold 25px Arial, sans-serif; touch-action: none; -webkit-tap-highlight-color: transparent;
+      }
+      .touchKey.action { width: 64px; height: 64px; border-radius: 50%; background: rgba(250, 30, 78, .86); font-size: 19px; }
+      .touchKey.pressed { background: #bdff00; color: #171717; transform: scale(.94); }
+      @media (orientation: landscape) {
+        .touchPad { grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(2, 52px); }
+        .touchKey { width: 52px; height: 52px; }
+        .touchKey.action { width: 58px; height: 58px; }
+      }
+
     </style>
   </head>
   <body>
@@ -113,7 +138,59 @@
       <progress value="0" max="100" id="progress" hidden="1"></progress>
     </div>
     <div id="message-container"><div id="messages"></div></div>
+
+    <div id="touchControls" aria-label="Touch game controls">
+      <div class="touchPad">
+        <span></span><button class="touchKey" data-key="ArrowUp" aria-label="Up">▲</button><span></span>
+        <button class="touchKey" data-key="ArrowLeft" aria-label="Left">◀</button>
+        <button class="touchKey" data-key="ArrowDown" aria-label="Down">▼</button>
+        <button class="touchKey" data-key="ArrowRight" aria-label="Right">▶</button>
+      </div>
+      <div class="touchActions">
+        <button class="touchKey action" data-key="KeyX" aria-label="Cancel">X</button>
+        <button class="touchKey action" data-key="KeyZ" aria-label="Confirm">Z</button>
+      </div>
+    </div>
+
     <script>
+
+      // Convert touchscreen presses into the keyboard events the game already understands.
+      (() => {
+        const held = new Map();
+        function press(button, event) {
+          event.preventDefault();
+          const code = button.dataset.key;
+          if (!code || held.has(button)) return;
+          held.set(button, code);
+          button.classList.add("pressed");
+          try { button.setPointerCapture(event.pointerId); } catch (_) {}
+          window.dispatchEvent(new KeyboardEvent("keydown", {
+            key: code.startsWith("Arrow") ? code.replace("Arrow", "") : code.slice(-1).toLowerCase(),
+            code, bubbles: true, cancelable: true
+          }));
+        }
+        function release(button) {
+          const code = held.get(button);
+          if (!code) return;
+          held.delete(button);
+          button.classList.remove("pressed");
+          window.dispatchEvent(new KeyboardEvent("keyup", {
+            key: code.startsWith("Arrow") ? code.replace("Arrow", "") : code.slice(-1).toLowerCase(),
+            code, bubbles: true, cancelable: true
+          }));
+        }
+        document.querySelectorAll("#touchControls [data-key]").forEach(button => {
+          button.addEventListener("pointerdown", event => press(button, event));
+          ["pointerup", "pointercancel", "lostpointercapture"].forEach(type =>
+            button.addEventListener(type, () => release(button))
+          );
+          button.addEventListener("contextmenu", event => event.preventDefault());
+        });
+        window.addEventListener("blur", () => {
+          document.querySelectorAll("#touchControls [data-key]").forEach(release);
+        });
+      })();
+
       function mergeFiles(fileParts) {
         return new Promise((resolve, reject) => {
           const buffers = [];
