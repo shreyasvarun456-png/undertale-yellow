@@ -256,12 +256,21 @@
           if (url.includes("game.unx")) url = window.gameUnxUrl;
           return originalOpen.call(this, method, url, ...rest);
         };
+        // Load the game bootstrap first. runner.js needs Module from index.js.
         const index = document.createElement("script");
         index.src = "index.js";
+        index.onload = () => {
+          const runner = document.createElement("script");
+          runner.src = "runner.js";
+          runner.onerror = () => {
+            document.getElementById("status").textContent = "Could not load the game engine (runner.js). Refresh and try again.";
+          };
+          document.body.appendChild(runner);
+        };
+        index.onerror = () => {
+          document.getElementById("status").textContent = "Could not load the game startup file (index.js). Refresh and try again.";
+        };
         document.body.appendChild(index);
-        const runner = document.createElement("script");
-        runner.src = "runner.js";
-        document.body.appendChild(runner);
       }).catch(error => {
         console.error("Failed to merge files:", error);
         document.getElementById("status").textContent = "Loading failed: " + error.message;
