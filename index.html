@@ -153,45 +153,72 @@
 
     <script>
 
-      // Convert touchscreen presses into the keyboard events the game already understands.
+      // Touch controls send real DOM keyboard events to the focused game canvas.
       (() => {
         const held = new Map();
+        const canvas = document.getElementById("canvas");
+        const keyInfo = code => {
+          const names = {
+            ArrowUp:["ArrowUp","ArrowUp",38], ArrowDown:["ArrowDown","ArrowDown",40],
+            ArrowLeft:["ArrowLeft","ArrowLeft",37], ArrowRight:["ArrowRight","ArrowRight",39],
+            KeyX:["x","KeyX",88], KeyZ:["z","KeyZ",90], KeyA:["a","KeyA",65],
+            KeyB:["b","KeyB",66], KeyC:["c","KeyC",67], Enter:["Enter","Enter",13],
+            Escape:["Escape","Escape",27], KeyW:["w","KeyW",87], KeyS:["s","KeyS",83],
+            KeyD:["d","KeyD",68]
+          };
+          return names[code] || [code,code,0];
+        };
+        function send(type, code) {
+          const [key, physicalCode, keyCode] = keyInfo(code);
+          const event = new KeyboardEvent(type, {
+            key, code:physicalCode, bubbles:true, cancelable:true,
+            composed:true
+          });
+          // Older game input layers also inspect keyCode/which.
+          try {
+            Object.defineProperties(event, {
+              keyCode:{get:()=>keyCode}, which:{get:()=>keyCode}
+            });
+          } catch (_) {}
+          (canvas || document).dispatchEvent(event);
+          window.dispatchEvent(new KeyboardEvent(type, {
+            key, code:physicalCode, bubbles:true, cancelable:true
+          }));
+        }
         function press(button, event) {
           event.preventDefault();
-          const code = button.dataset.key;
-          if (!code || held.has(button)) return;
-          held.set(button, code);
+          const codes = (button.dataset.keys || button.dataset.key || "").split(",").filter(Boolean);
+          if (!codes.length || held.has(button)) return;
+          held.set(button, codes);
           button.classList.add("pressed");
           try { button.setPointerCapture(event.pointerId); } catch (_) {}
-          const canvas = document.getElementById("canvas");
           if (canvas) canvas.focus();
-          const target = canvas || document;
-          target.dispatchEvent(new KeyboardEvent("keydown", {
-            key: code.startsWith("Arrow") ? code.replace("Arrow", "") : code.slice(-1).toLowerCase(),
-            code, bubbles: true, cancelable: true
-          }));
+          codes.forEach(code => send("keydown", code));
         }
         function release(button) {
-          const code = held.get(button);
-          if (!code) return;
+          const codes = held.get(button);
+          if (!codes) return;
           held.delete(button);
           button.classList.remove("pressed");
-          const canvas = document.getElementById("canvas");
-          const target = canvas || document;
-          target.dispatchEvent(new KeyboardEvent("keyup", {
-            key: code.startsWith("Arrow") ? code.replace("Arrow", "") : code.slice(-1).toLowerCase(),
-            code, bubbles: true, cancelable: true
-          }));
+          codes.forEach(code => send("keyup", code));
         }
-        document.querySelectorAll("#touchControls [data-key]").forEach(button => {
-          button.addEventListener("pointerdown", event => press(button, event));
-          ["pointerup", "pointercancel", "lostpointercapture"].forEach(type =>
+        document.querySelectorAll("#touchControls [data-key], #touchControls [data-keys]").forEach(button => {
+          button.addEventListener("pointerdown", event => press(button,event));
+          ["pointerup","pointercancel","lostpointercapture"].forEach(type =>
             button.addEventListener(type, () => release(button))
           );
           button.addEventListener("contextmenu", event => event.preventDefault());
         });
+        // Also support WASD on a physical keyboard as movement alternatives.
+        const movement = {KeyW:"ArrowUp",KeyS:"ArrowDown",KeyA:"ArrowLeft",KeyD:"ArrowRight"};
+        window.addEventListener("keydown", event => {
+          if (movement[event.code] && !event.repeat) send("keydown", movement[event.code]);
+        });
+        window.addEventListener("keyup", event => {
+          if (movement[event.code]) send("keyup", movement[event.code]);
+        });
         window.addEventListener("blur", () => {
-          document.querySelectorAll("#touchControls [data-key]").forEach(release);
+          document.querySelectorAll("#touchControls [data-key], #touchControls [data-keys]").forEach(release);
         });
       })();
 
