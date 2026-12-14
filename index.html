@@ -180,10 +180,8 @@
               keyCode:{get:()=>keyCode}, which:{get:()=>keyCode}
             });
           } catch (_) {}
+          // Dispatch on the canvas; bubbling also reaches document and window listeners.
           (canvas || document).dispatchEvent(event);
-          window.dispatchEvent(new KeyboardEvent(type, {
-            key, code:physicalCode, bubbles:true, cancelable:true
-          }));
         }
         function press(button, event) {
           event.preventDefault();
