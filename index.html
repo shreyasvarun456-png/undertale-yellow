@@ -163,7 +163,10 @@
           held.set(button, code);
           button.classList.add("pressed");
           try { button.setPointerCapture(event.pointerId); } catch (_) {}
-          window.dispatchEvent(new KeyboardEvent("keydown", {
+          const canvas = document.getElementById("canvas");
+          if (canvas) canvas.focus();
+          const target = canvas || document;
+          target.dispatchEvent(new KeyboardEvent("keydown", {
             key: code.startsWith("Arrow") ? code.replace("Arrow", "") : code.slice(-1).toLowerCase(),
             code, bubbles: true, cancelable: true
           }));
@@ -173,7 +176,9 @@
           if (!code) return;
           held.delete(button);
           button.classList.remove("pressed");
-          window.dispatchEvent(new KeyboardEvent("keyup", {
+          const canvas = document.getElementById("canvas");
+          const target = canvas || document;
+          target.dispatchEvent(new KeyboardEvent("keyup", {
             key: code.startsWith("Arrow") ? code.replace("Arrow", "") : code.slice(-1).toLowerCase(),
             code, bubbles: true, cancelable: true
           }));
