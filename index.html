@@ -199,17 +199,33 @@
         progress.value = 0;
         let nextIndex = 0;
         let completed = 0;
-        const workerCount = Math.min(4, fileParts.length);
+        let cache = null;
+        try {
+          if ("caches" in window) cache = await caches.open("undertale-yellow-game-v1");
+        } catch (error) {
+          console.warn("Offline cache unavailable; continuing normally.", error);
+        }
+        const workerCount = Math.min(6, fileParts.length);
         async function worker() {
           while (true) {
             const index = nextIndex++;
             if (index >= fileParts.length) return;
-            const response = await fetch(fileParts[index], { cache: "force-cache" });
-            if (!response.ok) throw new Error("Could not load " + fileParts[index] + " (" + response.status + ")");
+            const partUrl = fileParts[index];
+            let response = cache ? await cache.match(partUrl) : null;
+            if (response) {
+              status.textContent = "Loading saved game files... " + (completed + 1) + " / " + fileParts.length;
+            } else {
+              response = await fetch(partUrl);
+              if (!response.ok) throw new Error("Could not load " + partUrl + " (" + response.status + ")");
+              if (cache) {
+                try { await cache.put(partUrl, response.clone()); }
+                catch (error) { console.warn("Could not save cached game file.", error); }
+              }
+            }
             buffers[index] = await response.arrayBuffer();
             completed++;
             progress.value = completed;
-            status.textContent = "Downloading game files... " + completed + " / " + fileParts.length;
+            status.textContent = "Loading game files... " + completed + " / " + fileParts.length;
           }
         }
         await Promise.all(Array.from({ length: workerCount }, () => worker()));
