@@ -12,7 +12,7 @@ app.use((req,res,next)=>{
   next();
 });
 const password=process.env.ADMIN_PASSWORD;
-const secret=process.env.ADMIN_TOKEN_SECRET;
+const secret=process.env.ADMIN_TOKEN_SECRET || crypto.randomBytes(48).toString("hex");
 function tokenFor(exp){return crypto.createHmac("sha256",secret).update("undertale-yellow-admin:"+exp).digest("hex");}
 function validToken(token){
   if(!secret || typeof token!=="string") return false;
