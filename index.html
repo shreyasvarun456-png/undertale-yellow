@@ -478,5 +478,68 @@
 })();
 </script>
 
+
+<!-- iPad touch controls -->
+<style>
+#uy-touch-controls{position:fixed;inset:0;z-index:9000;pointer-events:none;display:none;font-family:Arial,sans-serif;touch-action:none}
+#uy-touch-controls .pad{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,54px);gap:7px;pointer-events:auto}
+#uy-touch-controls .move{left:calc(14px + env(safe-area-inset-left))}
+#uy-touch-controls .actions{right:calc(14px + env(safe-area-inset-right));grid-template-columns:repeat(2,58px);grid-template-rows:repeat(2,58px);gap:9px}
+#uy-touch-controls button{border:2px solid #f4d35e;background:rgba(20,20,25,.82);color:#fff;border-radius:15px;font-size:22px;font-weight:800;box-shadow:0 3px 10px #0009;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#uy-touch-controls .actions button{border-radius:50%;font-size:21px}
+#uy-touch-controls button.down{background:#9b791b;transform:scale(.94)}
+#uy-touch-controls .empty{visibility:hidden}
+@media (min-width:900px){#uy-touch-controls .pad{transform:scale(1.08);transform-origin:bottom left}#uy-touch-controls .actions{transform:scale(1.08);transform-origin:bottom right}}
+@media (max-height:430px){#uy-touch-controls .pad{bottom:calc(8px + env(safe-area-inset-bottom));grid-template-columns:repeat(3,46px);grid-template-rows:repeat(2,46px)}#uy-touch-controls .actions{bottom:calc(8px + env(safe-area-inset-bottom));grid-template-columns:repeat(2,50px);grid-template-rows:repeat(2,50px)}}
+</style>
+<div id="uy-touch-controls" aria-label="Touch game controls">
+ <div class="pad move">
+  <button class="empty" tabindex="-1" aria-hidden="true"></button><button data-key="ArrowUp" aria-label="Move forward">↑</button><button class="empty" tabindex="-1" aria-hidden="true"></button>
+  <button data-key="ArrowLeft" aria-label="Move left">←</button><button data-key="ArrowDown" aria-label="Move backward">↓</button><button data-key="ArrowRight" aria-label="Move right">→</button>
+ </div>
+ <div class="pad actions">
+  <button data-key="z" aria-label="A confirm">A</button><button data-key="x" aria-label="B cancel">B</button>
+  <button data-key="c" aria-label="X menu">X</button><button data-key="Enter" aria-label="Y confirm">Y</button>
+ </div>
+</div>
+<script>
+(() => {
+ const root=document.getElementById("uy-touch-controls");
+ const canvas=document.getElementById("canvas");
+ if(!root||!canvas)return;
+ const held=new Map();
+ function send(key,type){
+   const code=key==="ArrowUp"?"ArrowUp":key==="ArrowDown"?"ArrowDown":key==="ArrowLeft"?"ArrowLeft":key==="ArrowRight"?"ArrowRight":key==="Enter"?"Enter":key.toUpperCase();
+   const event=new KeyboardEvent(type,{key,code,bubbles:true,cancelable:true});
+   canvas.dispatchEvent(event);
+ }
+ function press(button){
+   const key=button.dataset.key;
+   if(!key||held.has(key))return;
+   held.set(key,button);button.classList.add("down");send(key,"keydown");
+ }
+ function release(button){
+   const key=button.dataset.key;
+   if(!key||!held.has(key))return;
+   held.delete(key);button.classList.remove("down");send(key,"keyup");
+ }
+ root.querySelectorAll("button[data-key]").forEach(button=>{
+   button.addEventListener("pointerdown",e=>{e.preventDefault();press(button);try{button.setPointerCapture(e.pointerId)}catch(_){}});
+   ["pointerup","pointercancel","lostpointercapture"].forEach(name=>button.addEventListener(name,e=>{e.preventDefault();release(button)}));
+   button.addEventListener("contextmenu",e=>e.preventDefault());
+ });
+ function releaseAll(){for(const button of held.values())release(button)}
+ window.addEventListener("blur",releaseAll);
+ document.addEventListener("visibilitychange",()=>{if(document.hidden)releaseAll()});
+ function update(){
+   const ready=canvas.width>0&&canvas.height>0&&getComputedStyle(canvas).display!=="none";
+   root.style.display=ready?"block":"none";
+   if(!ready)releaseAll();
+   requestAnimationFrame(update);
+ }
+ requestAnimationFrame(update);
+})();
+</script>
+
 </body>
 </html>
