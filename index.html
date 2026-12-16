@@ -397,6 +397,38 @@
             script.onerror = () => reject(new Error("Could not load " + src));
             document.body.appendChild(script);
           });
+          // Browser compatibility layer for the GX Mobile APIs used by runner.js.
+          // GitHub Pages/Safari do not provide window.oprt, so emulate its file and save stores.
+          const gxFiles = new Map();
+          const gxSaveStores = new Map();
+          window.oprt = window.oprt || {};
+          window.oprt.gameFiles = {
+            keys: async () => Array.from(gxFiles.keys()).map(fileId => ({ fileId, version: "web" })),
+            fetchAndCache: async (fileId, version, request) => {
+              const response = await fetch(request);
+              if (!response.ok) throw new Error("File cache download failed: " + fileId);
+              const data = await response.arrayBuffer();
+              gxFiles.set(fileId, data);
+              return new Response(data.slice(0), { status: 200 });
+            },
+            match: async (fileId) => {
+              if (!gxFiles.has(fileId)) throw new Error("Cached game file missing: " + fileId);
+              return new Response(gxFiles.get(fileId).slice(0), { status: 200 });
+            },
+            delete: async (fileId) => { gxFiles.delete(fileId); }
+          };
+          window.oprt.gameStorage = {
+            open: (name) => {
+              if (!gxSaveStores.has(name)) gxSaveStores.set(name, new Map());
+              const store = gxSaveStores.get(name);
+              return {
+                list: async () => Array.from(store.keys()).map(key => ({ name: key })),
+                get: async (key) => store.has(key) ? store.get(key) : null,
+                put: async (value, key) => { store.set(key, value); },
+                delete: async (key) => { store.delete(key); }
+              };
+            }
+          };
           if (status) status.textContent = "Loading game engine…";
           await loadScript("index.js");
           await loadScript("runner.js");
