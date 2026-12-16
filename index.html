@@ -505,7 +505,16 @@
  function send(key,type){
    try{canvas.focus({preventScroll:true});}catch(_){canvas.focus();}
    const code=keyCodes[key]||0;
-   const event=new KeyboardEvent(type,{key,code:key.startsWith("Arrow")?key:(key==="Enter"?"Enter":"Key"+key.toUpperCase()),keyCode:code,which:code,charCode:0,bubbles:true,cancelable:true,composed:true});
+   const event=new KeyboardEvent(type,{
+     key, code:key.startsWith("Arrow")?key:(key==="Enter"?"Enter":"Key"+key.toUpperCase()),
+     bubbles:true, cancelable:true, composed:true
+   });
+   // Some browser-game runtimes still read the legacy keyCode/which fields.
+   try{
+     Object.defineProperty(event,"keyCode",{get:()=>code});
+     Object.defineProperty(event,"which",{get:()=>code});
+     Object.defineProperty(event,"charCode",{get:()=>0});
+   }catch(_){}
    canvas.dispatchEvent(event);
  }
  function press(button){
