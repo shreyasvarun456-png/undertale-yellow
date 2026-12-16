@@ -250,20 +250,14 @@ this.__gx_cache_file = function (a) {
         console.log("__gx_cache_file for " + b);
         b = new Request(b);
         let f = a.name + ":" + a.md5;
-        window.oprt.gameFiles.fetchAndCache(f, ya, b).then(g => {
+        return window.oprt.gameFiles.fetchAndCache(f, ya, b).then(g =>
             g.arrayBuffer().then(function () {
-                console.log("fetchAndCache complete for file:id " +
-                    f);
-                xa[a.name] = {
-                    name: a.name,
-                    md5: a.md5,
-                    fileId: f,
-                    version: ya
-                }
+                console.log("fetchAndCache complete for file:id " + f);
+                xa[a.name] = { name: a.name, md5: a.md5, fileId: f, version: ya };
             })
-        })
+        );
     }
-    return Promise.resolve()
+    return Promise.reject(Error("Game file cache API unavailable"));
 };
 this.__gx_check_cache = function (a, b) {
     var c = void 0 != xa[a];
