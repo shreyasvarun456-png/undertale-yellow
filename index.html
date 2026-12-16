@@ -360,25 +360,16 @@
     </div>
     <script>
       function mergeFiles(fileParts) {
-          return new Promise((resolve, reject) => {
-              let buffers = [];
-
-              function fetchPart(index) {
-                  if (index >= fileParts.length) {
-                      let mergedBlob = new Blob(buffers);
-                      let mergedFileUrl = URL.createObjectURL(mergedBlob);
-                      resolve(mergedFileUrl);
-                      return;
-                  }
-                  fetch(fileParts[index])
-                      .then((response) => response.arrayBuffer())
-                      .then((data) => {
-                          buffers.push(data);
-                          fetchPart(index + 1);
-                      })
-                      .catch(reject);
+          // Download chunks concurrently, then merge them in their original order.
+          return Promise.all(fileParts.map(async (part) => {
+              const response = await fetch(part, { cache: "force-cache" });
+              if (!response.ok) {
+                  throw new Error("Could not download " + part + " (" + response.status + ")");
               }
-              fetchPart(0);
+              return response.arrayBuffer();
+          })).then((buffers) => {
+              const mergedBlob = new Blob(buffers);
+              return URL.createObjectURL(mergedBlob);
           });
       }
   function getParts(file, start, end) {
