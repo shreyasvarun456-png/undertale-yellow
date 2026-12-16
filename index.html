@@ -363,7 +363,9 @@
           const status = document.getElementById("status");
           const progress = document.getElementById("progress");
           const total = fileParts.length;
-          const buffers = new Array(total);
+          // Keep each downloaded part as a Blob instead of expanding all 249 MB
+          // into separate ArrayBuffers. Safari can back Blob data more efficiently.
+          const parts = new Array(total);
           let completed = 0;
           let downloaded = 0;
           if (progress) { progress.hidden = false; progress.max = total; progress.value = 0; }
@@ -378,9 +380,9 @@
                   try {
                       const response = await fetch(part, { cache: "force-cache" });
                       if (!response.ok) throw new Error("HTTP " + response.status);
-                      const data = await response.arrayBuffer();
-                      buffers[index] = data;
-                      downloaded += data.byteLength;
+                      const data = await response.blob();
+                      parts[index] = data;
+                      downloaded += data.size;
                       completed++;
                       update(part);
                       return;
@@ -397,7 +399,10 @@
                   await Promise.all(fileParts.slice(i, i + 3).map((part, offset) => getPart(part, i + offset)));
               }
               if (status) status.textContent = "Preparing game…";
-              return URL.createObjectURL(new Blob(buffers));
+              // Blob parts are joined without first copying them into one giant
+              // JavaScript ArrayBuffer, reducing peak memory use on iPad Safari.
+              const gameBlob = new Blob(parts, { type: "application/octet-stream" });
+              return URL.createObjectURL(gameBlob);
           })();
       }  
       function getParts(file, start, end) {
