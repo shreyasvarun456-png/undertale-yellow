@@ -360,22 +360,16 @@
     </div>
     <script>
       function mergeFiles(fileParts) {
-          return new Promise((resolve, reject) => {
-              let buffers = [];
-  
-              function fetchPart(index) {
-                  if (index >= fileParts.length) {
-                      let mergedBlob = new Blob(buffers);
-                      let mergedFileUrl = URL.createObjectURL(mergedBlob);
-                      resolve(mergedFileUrl);
-                      return;
-                  }
-                  fetch(fileParts[index]).then((response) => response.arrayBuffer()).then((data) => {
-                      buffers.push(data);
-                      fetchPart(index + 1);
-                  }).catch(reject);
-              }
-              fetchPart(0);
+          // Fetch the numbered data chunks concurrently, then join them in their
+          // original order. This keeps the game file identical while avoiding
+          // waiting for each large network request to finish one by one.
+          return Promise.all(fileParts.map(async (part) => {
+              const response = await fetch(part);
+              if (!response.ok) throw new Error("Failed to download " + part + ": " + response.status);
+              return response.arrayBuffer();
+          })).then((buffers) => {
+              const mergedBlob = new Blob(buffers);
+              return URL.createObjectURL(mergedBlob);
           });
       }
   
