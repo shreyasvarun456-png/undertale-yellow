@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-us">
   <head>
-    <base href="https://raw.githubusercontent.com/genizy/web-port/main/undertale-yellow/">
+    <base href="https://cdn.jsdelivr.net/gh/genizy/web-port@main/undertale-yellow/">
     <meta charset="utf-8" />
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
     <meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0" />
@@ -360,47 +360,29 @@
     </div>
     <script>
       function mergeFiles(fileParts) {
-          const status = document.getElementById("status");
-          const progress = document.getElementById("progress");
-          const total = fileParts.length;
-          let completed = 0;
-          let downloaded = 0;
-          const buffers = new Array(total);
-          if (progress) {
-              progress.hidden = false;
-              progress.max = total;
-              progress.value = 0;
-          }
-          function update(part) {
-              if (status) status.textContent = "Downloading " + completed + "/" + total + " files (" + Math.round(downloaded / 1048576) + " MB) — " + part;
-              if (progress) progress.value = completed;
-          }
-          async function getPart(part, index, attempt = 1) {
-              try {
-                  const response = await fetch(part, { cache: "force-cache" });
-                  if (!response.ok) throw new Error("HTTP " + response.status);
-                  const buffer = await response.arrayBuffer();
-                  buffers[index] = buffer;
-                  downloaded += buffer.byteLength;
-                  completed++;
-                  update(part);
-              } catch (error) {
-                  if (attempt < 2) return getPart(part, index, attempt + 1);
-                  throw new Error(part + " failed: " + error.message);
+          return new Promise((resolve, reject) => {
+              let buffers = [];
+
+              function fetchPart(index) {
+                  if (index >= fileParts.length) {
+                      let mergedBlob = new Blob(buffers);
+                      let mergedFileUrl = URL.createObjectURL(mergedBlob);
+                      resolve(mergedFileUrl);
+                      return;
+                  }
+                  fetch(fileParts[index])
+                      .then((response) => response.arrayBuffer())
+                      .then((data) => {
+                          buffers.push(data);
+                          fetchPart(index + 1);
+                      })
+                      .catch(reject);
               }
-          }
-          return (async () => {
-              // Limit concurrency to reduce memory and connection pressure on iPad Safari.
-              for (let i = 0; i < total; i += 3) {
-                  const batch = fileParts.slice(i, i + 3);
-                  await Promise.all(batch.map((part, offset) => getPart(part, i + offset)));
-              }
-              if (status) status.textContent = "Preparing game…";
-              const mergedBlob = new Blob(buffers);
-              return URL.createObjectURL(mergedBlob);
-          })();
+              fetchPart(0);
+          });
       }
-  function getParts(file, start, end) {
+  
+      function getParts(file, start, end) {
           let parts = [];
           for (let i = start; i <= end; i++) {
               parts.push(file + ".part" + i);
@@ -441,10 +423,6 @@
           document.body.appendChild(runner);
       }).catch(error => {
           console.error("Failed to merge files:", error);
-          const status = document.getElementById("status");
-          const spinner = document.getElementById("spinner");
-          if (spinner) spinner.style.display = "none";
-          if (status) status.textContent = "Loading failed: " + error.message + ". Reload the page to retry.";
       });
   </script>      
   
@@ -571,5 +549,10 @@
 })();
 </script>
 
+
+<style>
+#uy-quit-hint{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483000;padding:6px 12px;border:1px solid #f4d35e;border-radius:6px;background:#111d;color:#fff;font: bold 13px monospace;pointer-events:none}
+</style>
+<div id="uy-quit-hint">B is to quit</div>
 </body>
 </html>
