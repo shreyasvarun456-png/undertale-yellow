@@ -362,23 +362,18 @@
       (async () => {
         const status = document.getElementById("status");
         try {
-          if (!("serviceWorker" in navigator) || !("ReadableStream" in window)) {
-            throw new Error("This browser does not support streamed game loading. Please update Safari.");
+          // Fetch the split game data and combine it into the Blob URL
+          // expected by the original Undertale Yellow engine.
+          const parts = [];
+          for (let i = 1; i <= 12; i++) {
+            if (status) status.textContent = "Downloading game data (" + i + "/12)…";
+            const response = await fetch("game.unx.part" + i, { cache: "force-cache" });
+            if (!response.ok) throw new Error("Could not download game part " + i + " (HTTP " + response.status + ")");
+            parts.push(await response.blob());
           }
-          if (status) status.textContent = "Starting low-memory loader…";
-          await navigator.serviceWorker.register("game-stream-sw.js", {scope: "./"});
-          await navigator.serviceWorker.ready;
-          if (!navigator.serviceWorker.controller) {
-            if (sessionStorage.getItem("uy_sw_reload") === "1") {
-              throw new Error("The streaming loader could not take control. Please reload this page once.");
-            }
-            sessionStorage.setItem("uy_sw_reload", "1");
-            location.reload();
-            return;
-          }
-          sessionStorage.removeItem("uy_sw_reload");
-          const gameUrl = new URL("game.unx", document.baseURI).href;
-          window.gameUnxUrl = gameUrl;
+          if (status) status.textContent = "Preparing game…";
+          window.gameUnxUrl = URL.createObjectURL(new Blob(parts, { type: "application/octet-stream" }));
+
           const originalFetch = window.fetch;
           window.fetch = async function (...args) {
             let [url, options] = args;
@@ -394,7 +389,7 @@
             if (String(url).includes("game.unx")) url = window.gameUnxUrl;
             return originalOpen.call(this, method, url, ...rest);
           };
-          if (status) status.textContent = "Loading game engine…";
+
           const loadScript = src => new Promise((resolve, reject) => {
             const script = document.createElement("script");
             script.src = src;
@@ -402,6 +397,7 @@
             script.onerror = () => reject(new Error("Could not load " + src));
             document.body.appendChild(script);
           });
+          if (status) status.textContent = "Loading game engine…";
           await loadScript("index.js");
           await loadScript("runner.js");
         } catch (error) {
