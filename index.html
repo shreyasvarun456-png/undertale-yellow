@@ -475,12 +475,12 @@
 
 <!-- iPad touch controls -->
 <style>
-#uy-touch-controls{position:fixed;inset:0;z-index:2147483000;pointer-events:none;display:block;font-family:Arial,sans-serif;touch-action:none}
-#uy-touch-controls .pad{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,58px);gap:7px;pointer-events:auto}
+#uy-touch-controls{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;z-index:2147483647!important;pointer-events:none!important;display:block!important;visibility:visible!important;opacity:1!important;font-family:Arial,sans-serif;touch-action:none!important}
+#uy-touch-controls .pad{position:fixed!important;bottom:calc(18px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,58px);gap:7px;pointer-events:auto}
 #uy-touch-controls .move{left:calc(14px + env(safe-area-inset-left))}
 #uy-touch-controls .actions{right:calc(14px + env(safe-area-inset-right));grid-template-columns:repeat(2,62px);grid-template-rows:repeat(2,62px);gap:9px}
-#uy-touch-controls button{border:2px solid #f4d35e;background:rgba(20,20,25,.88);color:#fff;border-radius:15px;font-size:24px;font-weight:800;box-shadow:0 3px 10px #0009;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding:0;outline:none}
-#uy-touch-controls .actions button{border-radius:50%;font-size:22px}
+#uy-touch-controls button{display:flex!important;align-items:center!important;justify-content:center!important;min-width:58px!important;min-height:58px!important;border:2px solid #f4d35e;background:rgba(20,20,25,.88);color:#fff;border-radius:15px;font-size:24px;font-weight:800;box-shadow:0 3px 10px #0009;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;padding:0;outline:none}
+#uy-touch-controls .actions button{min-width:62px!important;min-height:62px!important;border-radius:50%;font-size:22px}
 #uy-touch-controls button.down{background:#9b791b;transform:scale(.94)}
 #uy-touch-controls .empty{visibility:hidden;pointer-events:none}
 @media (max-height:430px){#uy-touch-controls .pad{bottom:calc(8px + env(safe-area-inset-bottom));grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px)}#uy-touch-controls .actions{grid-template-columns:repeat(2,52px);grid-template-rows:repeat(2,52px)}}
@@ -498,6 +498,7 @@
 <script>
 (() => {
  const root=document.getElementById("uy-touch-controls");
+ if(root && root.parentElement!==document.body) document.body.appendChild(root);
  const canvas=document.getElementById("canvas");
  if(!root||!canvas)return;
  const held=new Map();
