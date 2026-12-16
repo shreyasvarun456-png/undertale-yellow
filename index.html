@@ -526,9 +526,9 @@
  window.addEventListener("blur",releaseAll);
  document.addEventListener("visibilitychange",()=>{if(document.hidden)releaseAll()});
  function update(){
-   const ready=canvas.width>0&&canvas.height>0&&getComputedStyle(canvas).display!=="none";
-   root.style.display=ready?"block":"none";
-   if(!ready)releaseAll();
+   // Keep touch controls visible even while the canvas is transitioning from
+   // the loader to the game. The original launcher starts the canvas hidden.
+   root.style.display="block";
    requestAnimationFrame(update);
  }
  requestAnimationFrame(update);
