@@ -422,5 +422,61 @@
           console.error("Failed to merge files:", error);
       });
   </script>      
-  </body>
+  
+<style>
+#uy-admin-login{position:fixed;inset:0;z-index:999999;background:#000d;display:none;align-items:center;justify-content:center;font-family:monospace;color:white;padding:20px}
+#uy-admin-login .card{background:#111;border:2px solid #f4d35e;border-radius:10px;padding:20px;width:min(340px,90vw);box-sizing:border-box}
+#uy-admin-login h2{color:#f4d35e;margin-top:0}
+#uy-admin-login input{box-sizing:border-box;width:100%;padding:12px;margin:10px 0;background:#222;color:white;border:1px solid #777;border-radius:6px;font-size:16px}
+#uy-admin-login button{padding:11px 14px;margin:4px;background:#5b4500;color:white;border:1px solid #f4d35e;border-radius:6px;font-weight:bold}
+#uy-admin-button{position:fixed;right:12px;top:12px;z-index:999998;display:none;background:#5b4500;color:#fff;border:2px solid #f4d35e;border-radius:8px;padding:12px;font:bold 14px monospace}
+#uy-admin-panel{position:fixed;inset:0;z-index:999997;display:none;background:#000e;color:white;font-family:monospace;align-items:center;justify-content:center;padding:20px}
+#uy-admin-panel .card{background:#111;border:2px solid #f4d35e;border-radius:10px;padding:20px;max-width:420px;width:100%}
+</style>
+<div id="uy-admin-login"><div class="card"><h2>OWNER LOGIN</h2><p>Private admin access</p><input id="uy-admin-password" type="password" autocomplete="current-password" placeholder="Admin password"><div><button id="uy-admin-login-submit">UNLOCK</button><button id="uy-admin-login-cancel">CANCEL</button></div><p id="uy-admin-login-status"></p></div></div>
+<button id="uy-admin-button" type="button">ADMIN PANEL</button>
+<div id="uy-admin-panel"><div class="card"><h2>UNDERTALE YELLOW ADMIN</h2><p>Owner authentication succeeded. The private admin area is unlocked.</p><p>Game teleport and encounter controls are not connected yet.</p><button id="uy-admin-logout">LOG OUT</button><button id="uy-admin-panel-close">CLOSE</button></div></div>
+<script>
+(() => {
+ const API="https://undertale-yellow-admin-auth.onrender.com";
+ const $=id=>document.getElementById(id);
+ const login=$("uy-admin-login"), btn=$("uy-admin-button"), panel=$("uy-admin-panel"), pass=$("uy-admin-password"), msg=$("uy-admin-login-status");
+ let holdTimer=null, holdStarted=false;
+ function showLogin(){login.style.display="flex";pass.value="";msg.textContent="";setTimeout(()=>pass.focus(),100);}
+ function showAdmin(){btn.style.display="block";}
+ async function verify(){
+   const token=sessionStorage.getItem("uy_admin_token"); if(!token)return;
+   try{const r=await fetch(API+"/api/verify",{headers:{Authorization:"Bearer "+token}});if(r.ok)showAdmin();else sessionStorage.removeItem("uy_admin_token");}
+   catch(e){console.warn("Admin verification unavailable",e);}
+ }
+ $("uy-admin-login-submit").addEventListener("click",async()=>{
+   msg.textContent="Checking…";
+   try{
+     const r=await fetch(API+"/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:pass.value})});
+     const data=await r.json();
+     if(!r.ok||!data.ok){msg.textContent=data.error||"Login failed.";return;}
+     sessionStorage.setItem("uy_admin_token",data.token);login.style.display="none";showAdmin();
+   }catch(e){msg.textContent="Admin server is starting or unavailable. Try again shortly.";}
+ });
+ $("uy-admin-login-cancel").addEventListener("click",()=>login.style.display="none");
+ btn.addEventListener("click",()=>{panel.style.display="flex";});
+ $("uy-admin-panel-close").addEventListener("click",()=>panel.style.display="none");
+ $("uy-admin-logout").addEventListener("click",()=>{sessionStorage.removeItem("uy_admin_token");btn.style.display="none";panel.style.display="none";});
+ // Secret iPad entry: hold the top-left 56px of the actual game canvas for 30 seconds.
+ const canvas=document.getElementById("canvas");
+ if(canvas){
+   canvas.addEventListener("pointerdown",e=>{
+     const r=canvas.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
+     if(x<64 && y<64 && x>=0 && y>=0){
+       holdStarted=true; clearTimeout(holdTimer);
+       holdTimer=setTimeout(()=>{if(holdStarted)showLogin();},30000);
+     }
+   });
+   ["pointerup","pointercancel","pointerleave"].forEach(ev=>canvas.addEventListener(ev,()=>{holdStarted=false;clearTimeout(holdTimer);}));
+ }
+ verify();
+})();
+</script>
+
+</body>
 </html>
