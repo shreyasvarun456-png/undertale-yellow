@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en-us">
   <head>
-    <base href="https://raw.githubusercontent.com/shreyasvarun456-png/undertale-yellow/main/">
+    <base href="https://shreyasvarun456-png.github.io/undertale-yellow/">
     <meta charset="utf-8" />
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
     <meta name="viewport" content="viewport-fit=cover, width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0" />
@@ -359,95 +359,57 @@
       </div>
     </div>
     <script>
-      function mergeFiles(fileParts) {
-          const status = document.getElementById("status");
-          const progress = document.getElementById("progress");
-          const total = fileParts.length;
-          // Keep each downloaded part as a Blob instead of expanding all 249 MB
-          // into separate ArrayBuffers. Safari can back Blob data more efficiently.
-          const parts = new Array(total);
-          let completed = 0;
-          let downloaded = 0;
-          if (progress) { progress.hidden = false; progress.max = total; progress.value = 0; }
-          const update = (part) => {
-              if (status) status.textContent = "Loading " + completed + "/" + total +
-                  " files (" + Math.round(downloaded / 1048576) + " MB) — " + part;
-              if (progress) progress.value = completed;
-          };
-          async function getPart(part, index) {
-              let lastError;
-              for (let attempt = 0; attempt < 3; attempt++) {
-                  try {
-                      const response = await fetch(part, { cache: "force-cache" });
-                      if (!response.ok) throw new Error("HTTP " + response.status);
-                      const data = await response.blob();
-                      parts[index] = data;
-                      downloaded += data.size;
-                      completed++;
-                      update(part);
-                      return;
-                  } catch (error) {
-                      lastError = error;
-                      if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 350 * (attempt + 1)));
-                  }
-              }
-              throw new Error(part + " failed: " + (lastError && lastError.message || "download error"));
+      (async () => {
+        const status = document.getElementById("status");
+        try {
+          if (!("serviceWorker" in navigator) || !("ReadableStream" in window)) {
+            throw new Error("This browser does not support streamed game loading. Please update Safari.");
           }
-          return (async () => {
-              // Three simultaneous requests balance speed and iPad Safari memory/network limits.
-              for (let i = 0; i < total; i += 3) {
-                  await Promise.all(fileParts.slice(i, i + 3).map((part, offset) => getPart(part, i + offset)));
-              }
-              if (status) status.textContent = "Preparing game…";
-              // Blob parts are joined without first copying them into one giant
-              // JavaScript ArrayBuffer, reducing peak memory use on iPad Safari.
-              const gameBlob = new Blob(parts, { type: "application/octet-stream" });
-              return URL.createObjectURL(gameBlob);
-          })();
-      }  
-      function getParts(file, start, end) {
-          let parts = [];
-          for (let i = start; i <= end; i++) {
-              parts.push(file + ".part" + i);
+          if (status) status.textContent = "Starting low-memory loader…";
+          await navigator.serviceWorker.register("game-stream-sw.js", {scope: "./"});
+          await navigator.serviceWorker.ready;
+          if (!navigator.serviceWorker.controller) {
+            if (sessionStorage.getItem("uy_sw_reload") === "1") {
+              throw new Error("The streaming loader could not take control. Please reload this page once.");
+            }
+            sessionStorage.setItem("uy_sw_reload", "1");
+            location.reload();
+            return;
           }
-          return parts;
-      }
-  
-      mergeFiles(getParts("game.unx", 1, 12)).then(async url => {
-          window.gameUnxUrl = url;
-  
+          sessionStorage.removeItem("uy_sw_reload");
+          const gameUrl = new URL("game.unx", document.baseURI).href;
+          window.gameUnxUrl = gameUrl;
           const originalFetch = window.fetch;
           window.fetch = async function (...args) {
-              let [url, options] = args;
-              if (typeof url === 'string' && url.includes("game.unx")) {
-                  console.log("fetch:", url);
-                  url = window.gameUnxUrl;
-              } else if (url instanceof Request && url.url.includes("game.unx")) {
-                  console.log("fetch request:", url.url);
-                  url = new Request(window.gameUnxUrl, url);
-              }
-              return originalFetch.call(this, url, options);
+            let [url, options] = args;
+            if (typeof url === "string" && url.includes("game.unx")) {
+              url = window.gameUnxUrl;
+            } else if (url instanceof Request && url.url.includes("game.unx")) {
+              url = new Request(window.gameUnxUrl, url);
+            }
+            return originalFetch.call(this, url, options);
           };
-  
           const originalOpen = XMLHttpRequest.prototype.open;
           XMLHttpRequest.prototype.open = function (method, url, ...rest) {
-              if (url.includes("game.unx")) {
-                  console.log("XHR:", url);
-                  url = window.gameUnxUrl;
-              }
-              return originalOpen.call(this, method, url, ...rest);
+            if (String(url).includes("game.unx")) url = window.gameUnxUrl;
+            return originalOpen.call(this, method, url, ...rest);
           };
-          let index = document.createElement("script");
-          index.src = "index.js";
-          document.body.appendChild(index);
-  
-          let runner = document.createElement("script");
-          runner.src = "runner.js";
-          document.body.appendChild(runner);
-      }).catch(error => {
-          console.error("Failed to merge files:", error);
-      });
-  </script>      
+          if (status) status.textContent = "Loading game engine…";
+          const loadScript = src => new Promise((resolve, reject) => {
+            const script = document.createElement("script");
+            script.src = src;
+            script.onload = resolve;
+            script.onerror = () => reject(new Error("Could not load " + src));
+            document.body.appendChild(script);
+          });
+          await loadScript("index.js");
+          await loadScript("runner.js");
+        } catch (error) {
+          console.error("Game startup failed:", error);
+          if (status) status.textContent = "Loading error: " + error.message;
+        }
+      })();
+    </script>      
   
 <style>
 #uy-admin-login{position:fixed;inset:0;z-index:999999;background:#000d;display:none;align-items:center;justify-content:center;font-family:monospace;color:white;padding:20px}
