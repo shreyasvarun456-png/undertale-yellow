@@ -405,8 +405,12 @@
           window.oprt.gameFiles = {
             keys: async () => Array.from(gxFiles.keys()).map(fileId => ({ fileId, version: "web" })),
             fetchAndCache: async (fileId, version, request) => {
-              const response = await fetch(request);
-              if (!response.ok) throw new Error("File cache download failed: " + fileId);
+              const fileName = fileId.split(":")[0];
+              const source = fileName === "game.unx"
+                ? window.gameUnxUrl
+                : new URL(fileName, document.baseURI).href;
+              const response = await fetch(source);
+              if (!response.ok) throw new Error("File cache download failed: " + fileId + " (HTTP " + response.status + ")");
               const data = await response.arrayBuffer();
               gxFiles.set(fileId, data);
               return new Response(data.slice(0), { status: 200 });
