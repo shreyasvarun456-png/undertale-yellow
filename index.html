@@ -551,8 +551,23 @@
 
 
 <style>
-#uy-quit-hint{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483000;padding:6px 12px;border:1px solid #f4d35e;border-radius:6px;background:#111d;color:#fff;font: bold 13px monospace;pointer-events:none}
+#uy-quit-hint{position:fixed;top:8px;left:8px;z-index:2147483002;padding:7px 10px;border:1px solid #f4d35e;border-radius:6px;background:#111d;color:#fff;font:bold 13px monospace;cursor:pointer}
+#uy-quit-hint:focus-visible{outline:2px solid #fff;outline-offset:3px}
 </style>
-<div id="uy-quit-hint">B is to quit</div>
+<button id="uy-quit-hint" type="button" aria-label="Open admin panel">B is to quit</button>
+<script>
+(() => {
+ const hint=document.getElementById("uy-quit-hint");
+ hint.addEventListener("click",async()=>{
+   const token=sessionStorage.getItem("uy_admin_token");
+   if(!token){document.getElementById("uy-admin-login").style.display="flex";return;}
+   try{
+     const r=await fetch("https://undertale-yellow-admin-auth.onrender.com/api/verify",{headers:{Authorization:"Bearer "+token}});
+     if(r.ok){document.getElementById("uy-admin-panel").style.display="flex";}
+     else{sessionStorage.removeItem("uy_admin_token");document.getElementById("uy-admin-login").style.display="flex";}
+   }catch(e){document.getElementById("uy-admin-login").style.display="flex";}
+ });
+})();
+</script>
 </body>
 </html>
