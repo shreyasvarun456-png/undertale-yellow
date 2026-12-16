@@ -360,17 +360,45 @@
     </div>
     <script>
       function mergeFiles(fileParts) {
-          // Download chunks concurrently, then merge them in their original order.
-          return Promise.all(fileParts.map(async (part) => {
-              const response = await fetch(part, { cache: "force-cache" });
-              if (!response.ok) {
-                  throw new Error("Could not download " + part + " (" + response.status + ")");
+          const status = document.getElementById("status");
+          const progress = document.getElementById("progress");
+          const total = fileParts.length;
+          let completed = 0;
+          let downloaded = 0;
+          const buffers = new Array(total);
+          if (progress) {
+              progress.hidden = false;
+              progress.max = total;
+              progress.value = 0;
+          }
+          function update(part) {
+              if (status) status.textContent = "Downloading " + completed + "/" + total + " files (" + Math.round(downloaded / 1048576) + " MB) — " + part;
+              if (progress) progress.value = completed;
+          }
+          async function getPart(part, index, attempt = 1) {
+              try {
+                  const response = await fetch(part, { cache: "force-cache" });
+                  if (!response.ok) throw new Error("HTTP " + response.status);
+                  const buffer = await response.arrayBuffer();
+                  buffers[index] = buffer;
+                  downloaded += buffer.byteLength;
+                  completed++;
+                  update(part);
+              } catch (error) {
+                  if (attempt < 2) return getPart(part, index, attempt + 1);
+                  throw new Error(part + " failed: " + error.message);
               }
-              return response.arrayBuffer();
-          })).then((buffers) => {
+          }
+          return (async () => {
+              // Limit concurrency to reduce memory and connection pressure on iPad Safari.
+              for (let i = 0; i < total; i += 3) {
+                  const batch = fileParts.slice(i, i + 3);
+                  await Promise.all(batch.map((part, offset) => getPart(part, i + offset)));
+              }
+              if (status) status.textContent = "Preparing game…";
               const mergedBlob = new Blob(buffers);
               return URL.createObjectURL(mergedBlob);
-          });
+          })();
       }
   function getParts(file, start, end) {
           let parts = [];
@@ -413,6 +441,10 @@
           document.body.appendChild(runner);
       }).catch(error => {
           console.error("Failed to merge files:", error);
+          const status = document.getElementById("status");
+          const spinner = document.getElementById("spinner");
+          if (spinner) spinner.style.display = "none";
+          if (status) status.textContent = "Loading failed: " + error.message + ". Reload the page to retry.";
       });
   </script>      
   
