@@ -528,6 +528,11 @@
 <div id="uy-admin-login"><div class="card"><h2>OWNER LOGIN</h2><p>Private admin access</p><input id="uy-admin-password" type="password" autocomplete="current-password" placeholder="Admin password"><div><button id="uy-admin-login-submit">UNLOCK</button><button id="uy-admin-login-cancel">CANCEL</button></div><p id="uy-admin-login-status"></p></div></div>
 <button id="uy-admin-button" type="button">ADMIN PANEL</button>
 <div id="uy-admin-panel"><div class="card"><h2>UNDERTALE YELLOW ADMIN</h2><p id="uy-admin-session-status">Owner session active.</p><div class="uy-admin-actions"><button id="uy-admin-game-reload">RELOAD GAME</button><button id="uy-admin-touch-toggle">HIDE TOUCH CONTROLS</button><button id="uy-admin-fullscreen">FULLSCREEN</button><button id="uy-admin-speed-down" aria-pressed="false">HOLD FOR SPRINT BOOST</button><button id="uy-admin-noclip" aria-pressed="false">TOGGLE NO-CLIP (EXPERIMENTAL)</button></div><p id="uy-admin-action-status" role="status">Ready.</p><button id="uy-admin-logout">LOG OUT</button><button id="uy-admin-panel-close">CLOSE</button></div></div>
+<style>
+#uy-quit-hint{position:fixed;top:8px;left:8px;z-index:2147483002;padding:7px 10px;border:1px solid #f4d35e;border-radius:6px;background:#111d;color:#fff;font:bold 13px monospace;cursor:pointer}
+#uy-quit-hint:focus-visible{outline:2px solid #fff;outline-offset:3px}
+</style>
+<button id="uy-quit-hint" type="button" aria-label="Open admin panel">B is to quit</button>
 <script>
 (() => {
  const API="https://undertale-yellow-admin-auth.onrender.com";
@@ -692,11 +697,7 @@
 </script>
 
 
-<style>
-#uy-quit-hint{position:fixed;top:8px;left:8px;z-index:2147483002;padding:7px 10px;border:1px solid #f4d35e;border-radius:6px;background:#111d;color:#fff;font:bold 13px monospace;cursor:pointer}
-#uy-quit-hint:focus-visible{outline:2px solid #fff;outline-offset:3px}
-</style>
-<button id="uy-quit-hint" type="button" aria-label="Open admin panel">B is to quit</button>
+
 
 
 <style>
