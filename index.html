@@ -364,13 +364,24 @@
         try {
           // Fetch the split game data and combine it into the Blob URL
           // expected by the original Undertale Yellow engine.
-          const parts = [];
-          for (let i = 1; i <= 12; i++) {
-            if (status) status.textContent = "Downloading game data (" + i + "/12)…";
-            const response = await fetch("game.unx.part" + i, { cache: "force-cache" });
-            if (!response.ok) throw new Error("Could not download game part " + i + " (HTTP " + response.status + ")");
-            parts.push(await response.blob());
-          }
+          // Download parts concurrently instead of waiting for each large file in sequence.
+          const partCount = 12;
+          const parts = new Array(partCount);
+          let completedParts = 0;
+          let nextPart = 1;
+          const workerCount = 4;
+          const downloadWorker = async () => {
+            while (true) {
+              const i = nextPart++;
+              if (i > partCount) return;
+              const response = await fetch("game.unx.part" + i, { cache: "force-cache" });
+              if (!response.ok) throw new Error("Could not download game part " + i + " (HTTP " + response.status + ")");
+              parts[i - 1] = await response.blob();
+              completedParts++;
+              if (status) status.textContent = "Downloading game data (" + completedParts + "/" + partCount + ")…";
+            }
+          };
+          await Promise.all(Array.from({ length: workerCount }, () => downloadWorker()));
           if (status) status.textContent = "Preparing game…";
           window.gameUnxUrl = URL.createObjectURL(new Blob(parts, { type: "application/octet-stream" }));
 
