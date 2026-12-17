@@ -535,13 +535,28 @@
  const login=$("uy-admin-login"), btn=$("uy-admin-button"), panel=$("uy-admin-panel"), pass=$("uy-admin-password"), msg=$("uy-admin-login-status");
  let holdTimer=null, holdStarted=false;
  function showLogin(){login.style.display="flex";pass.value="";msg.textContent="";setTimeout(()=>pass.focus(),100);}
- function showAdmin(){btn.textContent="ADMIN PANEL";btn.style.display="block";}
+ function showAdmin(){btn.textContent="ADMIN PANEL";btn.style.display="none";}
  async function verify(){
    const token=sessionStorage.getItem("uy_admin_token"); if(!token)return;
    try{const r=await fetch(API+"/api/verify",{headers:{Authorization:"Bearer "+token}});if(r.ok)showAdmin();else sessionStorage.removeItem("uy_admin_token");}
    catch(e){console.warn("Admin verification unavailable",e);}
  }
  btn.addEventListener("click",()=>{if(sessionStorage.getItem("uy_admin_token"))panel.style.display="flex";else showLogin();});
+ // Hidden admin access: tap the "B is to quit" hint ten times.
+ const quitHint=$("uy-quit-hint");
+ let quitTapCount=0, quitTapTimer=null;
+ quitHint.addEventListener("click",()=>{
+   quitTapCount++;
+   if(quitTapTimer)clearTimeout(quitTapTimer);
+   quitTapTimer=setTimeout(()=>{quitTapCount=0;},4000);
+   if(quitTapCount>=10){
+     quitTapCount=0;
+     clearTimeout(quitTapTimer);
+     quitTapTimer=null;
+     if(sessionStorage.getItem("uy_admin_token"))panel.style.display="flex";
+     else showLogin();
+   }
+ });
  $("uy-admin-login-submit").addEventListener("click",async()=>{
    msg.textContent="Checking…";
    try{
@@ -554,8 +569,7 @@
  $("uy-admin-login-cancel").addEventListener("click",()=>login.style.display="none");
  $("uy-admin-panel-close").addEventListener("click",()=>panel.style.display="none");
  $("uy-admin-logout").addEventListener("click",()=>{sessionStorage.removeItem("uy_admin_token");btn.style.display="none";panel.style.display="none";});
- // Admin access is visible, but all admin actions remain protected by server authentication.
- btn.style.display="block";
+ // Admin access is hidden behind the ten-tap quit hint; server authentication still protects the panel.
  $("uy-admin-game-reload").addEventListener("click",()=>{if(confirm("Reload Undertale Yellow? Unsaved progress may be lost."))location.reload();});
  $("uy-admin-touch-toggle").addEventListener("click",()=>{
    const controls=$("uy-touch-controls");
