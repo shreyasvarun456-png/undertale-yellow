@@ -383,12 +383,31 @@
               if (i > partCount) return;
               const partUrl = new URL("game.unx.part" + i, document.baseURI).href;
               let response = persistentCache ? await persistentCache.match(partUrl) : null;
+              const wasCached = !!response;
               if (!response) {
-                response = await fetch(partUrl, { cache: "force-cache" });
-                if (!response.ok) throw new Error("Could not download game part " + i + " (HTTP " + response.status + ")");
+                // Retry a stalled chunk instead of leaving the whole game stuck forever.
+                let lastError = null;
+                for (let attempt = 1; attempt <= 3; attempt++) {
+                  const controller = new AbortController();
+                  const timeoutId = setTimeout(() => controller.abort(), 60000);
+                  if (status) status.textContent = "Downloading part " + i + "/" + partCount + " (attempt " + attempt + "/3)…";
+                  try {
+                    response = await fetch(partUrl, { cache: "no-cache", signal: controller.signal });
+                    if (!response.ok) throw new Error("HTTP " + response.status);
+                    lastError = null;
+                    break;
+                  } catch (error) {
+                    lastError = error;
+                    if (attempt < 3) await new Promise(resolve => setTimeout(resolve, 1200 * attempt));
+                  } finally {
+                    clearTimeout(timeoutId);
+                  }
+                }
+                if (lastError || !response) {
+                  throw new Error("Part " + i + " failed after 3 attempts: " + (lastError && lastError.message || "no response"));
+                }
               }
-              // Let the game continue as soon as the bytes arrive; save a copy in the background.
-              const cacheCopy = persistentCache && !await persistentCache.match(partUrl) ? response.clone() : null;
+              const cacheCopy = persistentCache && !wasCached ? response.clone() : null;
               parts[i - 1] = await response.blob();
               if (cacheCopy) {
                 persistentCache.put(partUrl, cacheCopy).catch(cacheError =>
@@ -396,11 +415,11 @@
                 );
               }
               completedParts++;
-              if (status) status.textContent = "Loading game data (" + completedParts + "/" + partCount + ")…";
+              if (status) status.textContent = "Loaded game data (" + completedParts + "/" + partCount + ")…";
             }
           };
-          // Four parallel requests improve first-load time without flooding mobile Safari.
-          const workerCount = 6;
+          // A smaller pool is more reliable on mobile connections; stalled chunks retry automatically.
+          const workerCount = 4;
           await Promise.all(Array.from({ length: workerCount }, () => downloadWorker()));
           if (status) status.textContent = "Preparing game…";
           window.gameUnxUrl = URL.createObjectURL(new Blob(parts, { type: "application/octet-stream" }));
