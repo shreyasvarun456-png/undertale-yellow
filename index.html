@@ -547,20 +547,11 @@
    catch(e){console.warn("Admin verification unavailable",e);}
  }
  btn.addEventListener("click",()=>{if(sessionStorage.getItem("uy_admin_token"))panel.style.display="flex";else showLogin();});
- // Hidden admin access: tap the "B is to quit" hint ten times.
+ // Open the admin login immediately with one tap.
  const quitHint=$("uy-quit-hint");
- let quitTapCount=0, quitTapTimer=null;
  quitHint.addEventListener("click",()=>{
-   quitTapCount++;
-   if(quitTapTimer)clearTimeout(quitTapTimer);
-   quitTapTimer=setTimeout(()=>{quitTapCount=0;},4000);
-   if(quitTapCount>=10){
-     quitTapCount=0;
-     clearTimeout(quitTapTimer);
-     quitTapTimer=null;
-     if(sessionStorage.getItem("uy_admin_token"))panel.style.display="flex";
-     else showLogin();
-   }
+   if(sessionStorage.getItem("uy_admin_token"))panel.style.display="flex";
+   else showLogin();
  });
  $("uy-admin-login-submit").addEventListener("click",async()=>{
    msg.textContent="Checking…";
