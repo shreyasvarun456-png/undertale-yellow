@@ -369,7 +369,7 @@
           const parts = new Array(partCount);
           let completedParts = 0;
           let nextPart = 1;
-          const workerCount = 4;
+          const workerCount = 2;
           const downloadWorker = async () => {
             while (true) {
               const i = nextPart++;
@@ -462,11 +462,11 @@
 #uy-admin-login button{padding:11px 14px;margin:4px;background:#5b4500;color:white;border:1px solid #f4d35e;border-radius:6px;font-weight:bold}
 #uy-admin-button{position:fixed;right:12px;top:12px;z-index:2147483001;display:none;background:#5b4500;color:#fff;border:2px solid #f4d35e;border-radius:8px;padding:12px;font:bold 14px monospace;box-shadow:0 3px 12px #000b}
 #uy-admin-panel{position:fixed;inset:0;z-index:999997;display:none;background:#000e;color:white;font-family:monospace;align-items:center;justify-content:center;padding:20px}
-#uy-admin-panel .card{background:#111;border:2px solid #f4d35e;border-radius:10px;padding:20px;max-width:420px;width:100%}
+#uy-admin-panel .card{background:#111;border:2px solid #f4d35e;border-radius:10px;padding:20px;max-width:420px;width:100%;max-height:85vh;overflow:auto}#uy-admin-panel .uy-admin-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}#uy-admin-panel button{padding:11px 12px;margin:4px;background:#5b4500;color:white;border:1px solid #f4d35e;border-radius:6px;font-weight:bold}#uy-admin-panel p{line-height:1.5}
 </style>
 <div id="uy-admin-login"><div class="card"><h2>OWNER LOGIN</h2><p>Private admin access</p><input id="uy-admin-password" type="password" autocomplete="current-password" placeholder="Admin password"><div><button id="uy-admin-login-submit">UNLOCK</button><button id="uy-admin-login-cancel">CANCEL</button></div><p id="uy-admin-login-status"></p></div></div>
 <button id="uy-admin-button" type="button">ADMIN PANEL</button>
-<div id="uy-admin-panel"><div class="card"><h2>UNDERTALE YELLOW ADMIN</h2><p>Owner authentication succeeded. The private admin area is unlocked.</p><p>Game teleport and encounter controls are not connected yet.</p><button id="uy-admin-logout">LOG OUT</button><button id="uy-admin-panel-close">CLOSE</button></div></div>
+<div id="uy-admin-panel"><div class="card"><h2>UNDERTALE YELLOW ADMIN</h2><p id="uy-admin-session-status">Owner session active.</p><div class="uy-admin-actions"><button id="uy-admin-game-reload">RELOAD GAME</button><button id="uy-admin-touch-toggle">HIDE TOUCH CONTROLS</button><button id="uy-admin-fullscreen">FULLSCREEN</button></div><p id="uy-admin-action-status" role="status">Ready.</p><button id="uy-admin-logout">LOG OUT</button><button id="uy-admin-panel-close">CLOSE</button></div></div>
 <script>
 (() => {
  const API="https://undertale-yellow-admin-auth.onrender.com";
@@ -480,7 +480,7 @@
    try{const r=await fetch(API+"/api/verify",{headers:{Authorization:"Bearer "+token}});if(r.ok)showAdmin();else sessionStorage.removeItem("uy_admin_token");}
    catch(e){console.warn("Admin verification unavailable",e);}
  }
- btn.addEventListener("click",()=>{panel.style.display="flex";});
+ btn.addEventListener("click",()=>{if(sessionStorage.getItem("uy_admin_token"))panel.style.display="flex";else showLogin();});
  $("uy-admin-login-submit").addEventListener("click",async()=>{
    msg.textContent="Checking…";
    try{
@@ -493,19 +493,22 @@
  $("uy-admin-login-cancel").addEventListener("click",()=>login.style.display="none");
  $("uy-admin-panel-close").addEventListener("click",()=>panel.style.display="none");
  $("uy-admin-logout").addEventListener("click",()=>{sessionStorage.removeItem("uy_admin_token");btn.style.display="none";panel.style.display="none";});
- // Private entry: hold the top-left corner of the game for 30 seconds to open owner login.
- const canvas=document.getElementById("canvas");
- if(canvas){
-   canvas.addEventListener("pointerdown",e=>{
-     const r=canvas.getBoundingClientRect(), x=e.clientX-r.left, y=e.clientY-r.top;
-     if(x<64&&y<64&&x>=0&&y>=0){
-       holdStarted=true;clearTimeout(holdTimer);
-       holdTimer=setTimeout(()=>{if(holdStarted)showLogin();},30000);
-     }
-   });
-   ["pointerup","pointercancel","pointerleave"].forEach(ev=>canvas.addEventListener(ev,()=>{holdStarted=false;clearTimeout(holdTimer);}));
- }
- 
+ // Admin access is visible, but all admin actions remain protected by server authentication.
+ btn.style.display="block";
+ $("uy-admin-game-reload").addEventListener("click",()=>{if(confirm("Reload Undertale Yellow? Unsaved progress may be lost."))location.reload();});
+ $("uy-admin-touch-toggle").addEventListener("click",()=>{
+   const controls=$("uy-touch-controls");
+   if(!controls)return;
+   const hide=controls.style.display!=="none";
+   controls.style.display=hide?"none":"block";
+   $("uy-admin-touch-toggle").textContent=hide?"SHOW TOUCH CONTROLS":"HIDE TOUCH CONTROLS";
+   $("uy-admin-action-status").textContent=hide?"Touch controls hidden.":"Touch controls visible.";
+ });
+ $("uy-admin-fullscreen").addEventListener("click",async()=>{
+   try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();$("uy-admin-action-status").textContent="Fullscreen setting updated.";}
+   catch(e){$("uy-admin-action-status").textContent="Fullscreen is not available in this browser.";}
+ });
+ verify();
 })();
 </script>
 
@@ -583,19 +586,6 @@
 #uy-quit-hint:focus-visible{outline:2px solid #fff;outline-offset:3px}
 </style>
 <button id="uy-quit-hint" type="button" aria-label="Open admin panel">B is to quit</button>
-<script>
-(() => {
- const hint=document.getElementById("uy-quit-hint");
- hint.addEventListener("click",async()=>{
-   const token=sessionStorage.getItem("uy_admin_token");
-   if(!token){document.getElementById("uy-admin-login").style.display="flex";return;}
-   try{
-     const r=await fetch("https://undertale-yellow-admin-auth.onrender.com/api/verify",{headers:{Authorization:"Bearer "+token}});
-     if(r.ok){document.getElementById("uy-admin-panel").style.display="flex";}
-     else{sessionStorage.removeItem("uy_admin_token");document.getElementById("uy-admin-login").style.display="flex";}
-   }catch(e){document.getElementById("uy-admin-login").style.display="flex";}
- });
-})();
-</script>
+
 </body>
 </html>
