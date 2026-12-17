@@ -369,18 +369,35 @@
           const parts = new Array(partCount);
           let completedParts = 0;
           let nextPart = 1;
-          const workerCount = 2;
+          // Keep downloaded chunks between visits so repeat launches avoid the network.
+          const gameCache = "uy-game-data-v1";
+          let persistentCache = null;
+          try {
+            if ("caches" in window) persistentCache = await caches.open(gameCache);
+          } catch (cacheError) {
+            console.warn("Persistent game cache unavailable; using browser cache.", cacheError);
+          }
           const downloadWorker = async () => {
             while (true) {
               const i = nextPart++;
               if (i > partCount) return;
-              const response = await fetch("game.unx.part" + i, { cache: "force-cache" });
-              if (!response.ok) throw new Error("Could not download game part " + i + " (HTTP " + response.status + ")");
+              const partUrl = new URL("game.unx.part" + i, document.baseURI).href;
+              let response = persistentCache ? await persistentCache.match(partUrl) : null;
+              if (!response) {
+                response = await fetch(partUrl, { cache: "force-cache" });
+                if (!response.ok) throw new Error("Could not download game part " + i + " (HTTP " + response.status + ")");
+                if (persistentCache) {
+                  try { await persistentCache.put(partUrl, response.clone()); }
+                  catch (cacheError) { console.warn("Could not save game part " + i + " to persistent cache.", cacheError); }
+                }
+              }
               parts[i - 1] = await response.blob();
               completedParts++;
-              if (status) status.textContent = "Downloading game data (" + completedParts + "/" + partCount + ")…";
+              if (status) status.textContent = "Loading game data (" + completedParts + "/" + partCount + ")…";
             }
           };
+          // Four parallel requests improve first-load time without flooding mobile Safari.
+          const workerCount = 4;
           await Promise.all(Array.from({ length: workerCount }, () => downloadWorker()));
           if (status) status.textContent = "Preparing game…";
           window.gameUnxUrl = URL.createObjectURL(new Blob(parts, { type: "application/octet-stream" }));
