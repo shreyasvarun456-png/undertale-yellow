@@ -11,7 +11,7 @@ const http = createServer((req, res) => {
   res.end("Undertale Yellow room server");
 });
 
-const wss = new WebSocketServer({ server, maxPayload: 2048 });
+const wss = new WebSocketServer({ server: http, maxPayload: 2048 });
 const rooms = new Map();
 const clients = new Map();
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
