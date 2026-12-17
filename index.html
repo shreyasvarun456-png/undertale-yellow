@@ -698,5 +698,83 @@
 </style>
 <button id="uy-quit-hint" type="button" aria-label="Open admin panel">B is to quit</button>
 
+
+<style>
+#uy-mp-open{position:fixed;top:8px;right:8px;z-index:2147483003;background:#171717;color:#f4d35e;border:2px solid #f4d35e;border-radius:7px;padding:9px 12px;font:bold 13px monospace}
+#uy-mp-panel{position:fixed;inset:0;z-index:2147483004;display:none;align-items:center;justify-content:center;background:#000c;color:#fff;font-family:Arial,sans-serif}
+#uy-mp-panel.uy-show{display:flex}
+#uy-mp-card{width:min(92vw,390px);background:#171717;border:2px solid #f4d35e;border-radius:12px;padding:18px;box-shadow:0 12px 40px #000}
+#uy-mp-card h2{margin:0 0 8px;color:#f4d35e;font-family:monospace}
+#uy-mp-card p{font-size:13px;line-height:1.4;color:#ddd}
+#uy-mp-card input{box-sizing:border-box;width:100%;padding:11px;margin:5px 0;background:#090909;color:white;border:1px solid #777;border-radius:6px;font-size:16px}
+.uy-mp-actions{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.uy-mp-actions button{flex:1;min-width:110px;padding:11px;background:#f4d35e;color:#111;border:0;border-radius:6px;font-weight:bold}
+#uy-mp-status{min-height:20px;color:#f4d35e;font-size:13px;margin:10px 0}
+#uy-mp-players{padding-left:20px;line-height:1.7}
+#uy-mp-code{font: bold 25px monospace;letter-spacing:4px;color:#f4d35e}
+#uy-mp-close{background:#444!important;color:#fff!important}
+</style>
+<button id="uy-mp-open" type="button">MULTIPLAYER</button>
+<div id="uy-mp-panel" role="dialog" aria-modal="true" aria-label="Multiplayer rooms">
+ <div id="uy-mp-card">
+  <h2>UNDERTALE YELLOW — ROOMS</h2>
+  <p>Create a room and share its 6-character code. Up to 4 players can join.</p>
+  <input id="uy-mp-name" maxlength="16" placeholder="Your player name" autocomplete="nickname">
+  <input id="uy-mp-code-input" maxlength="6" placeholder="ROOM CODE" autocapitalize="characters">
+  <div class="uy-mp-actions">
+   <button id="uy-mp-create" type="button">CREATE ROOM</button>
+   <button id="uy-mp-join" type="button">JOIN ROOM</button>
+  </div>
+  <div id="uy-mp-status" aria-live="polite">Not connected.</div>
+  <div id="uy-mp-room" hidden>
+   <div>ROOM CODE</div><div id="uy-mp-code"></div>
+   <p>Players in this room:</p><ul id="uy-mp-players"></ul>
+   <div class="uy-mp-actions"><button id="uy-mp-copy" type="button">COPY CODE</button><button id="uy-mp-leave" type="button">LEAVE ROOM</button></div>
+  </div>
+  <p>Room lobby only: other players appear in this list. Their characters are not yet synchronized inside the game world.</p>
+  <div class="uy-mp-actions"><button id="uy-mp-close" type="button">CLOSE</button></div>
+ </div>
+</div>
+<script>
+(()=>{
+ const endpoint="wss://undertale-yellow-rooms.onrender.com";
+ const panel=document.getElementById("uy-mp-panel"),status=document.getElementById("uy-mp-status");
+ const room=document.getElementById("uy-mp-room"),codeBox=document.getElementById("uy-mp-code"),players=document.getElementById("uy-mp-players");
+ let socket=null,joined=false,lastCode="";
+ const say=t=>status.textContent=t;
+ function connect(type){
+  if(socket&&socket.readyState===WebSocket.OPEN){sendJoin(type);return}
+  say("Connecting to room server…");
+  try{socket=new WebSocket(endpoint)}catch(e){say("Could not connect. Try again.");return}
+  socket.addEventListener("open",()=>sendJoin(type),{once:true});
+  socket.addEventListener("message",e=>{
+   let m;try{m=JSON.parse(e.data)}catch{return}
+   if(m.type==="error"){say(m.message);return}
+   if(m.type==="joined"){joined=true;lastCode=m.code;codeBox.textContent=m.code;document.getElementById("uy-mp-code-input").value=m.code;room.hidden=false;say("Connected! Share this code with friends.");return}
+   if(m.type==="room"){
+    lastCode=m.code;codeBox.textContent=m.code;room.hidden=false;
+    players.replaceChildren(...m.players.map(p=>{const li=document.createElement("li");li.textContent=p.name+(p.host?" — HOST":"");return li}));
+    say(m.players.length+" / 4 players connected.");
+   }
+  });
+  socket.addEventListener("close",()=>{joined=false;room.hidden=true;say("Disconnected from room server. Reopen Multiplayer to reconnect.")});
+  socket.addEventListener("error",()=>say("Server connection failed. It may be starting up; try again shortly."));
+ }
+ function sendJoin(type){
+  const name=document.getElementById("uy-mp-name").value.trim()||"Player";
+  const msg={type,name};
+  if(type==="join")msg.code=document.getElementById("uy-mp-code-input").value.trim().toUpperCase();
+  socket.send(JSON.stringify(msg));
+ }
+ document.getElementById("uy-mp-open").onclick=()=>panel.classList.add("uy-show");
+ document.getElementById("uy-mp-close").onclick=()=>panel.classList.remove("uy-show");
+ document.getElementById("uy-mp-create").onclick=()=>connect("create");
+ document.getElementById("uy-mp-join").onclick=()=>connect("join");
+ document.getElementById("uy-mp-leave").onclick=()=>{if(socket&&socket.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"leave"}));if(socket)socket.close();socket=null;joined=false;room.hidden=true;say("You left the room.")};
+ document.getElementById("uy-mp-copy").onclick=async()=>{try{await navigator.clipboard.writeText(lastCode);say("Room code copied!")}catch{say("Your room code is "+lastCode)}};
+ document.getElementById("uy-mp-code-input").addEventListener("input",e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,6));
+})();
+</script>
+
 </body>
 </html>
