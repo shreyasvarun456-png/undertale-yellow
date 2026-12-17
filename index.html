@@ -386,18 +386,21 @@
               if (!response) {
                 response = await fetch(partUrl, { cache: "force-cache" });
                 if (!response.ok) throw new Error("Could not download game part " + i + " (HTTP " + response.status + ")");
-                if (persistentCache) {
-                  try { await persistentCache.put(partUrl, response.clone()); }
-                  catch (cacheError) { console.warn("Could not save game part " + i + " to persistent cache.", cacheError); }
-                }
               }
+              // Let the game continue as soon as the bytes arrive; save a copy in the background.
+              const cacheCopy = persistentCache && !await persistentCache.match(partUrl) ? response.clone() : null;
               parts[i - 1] = await response.blob();
+              if (cacheCopy) {
+                persistentCache.put(partUrl, cacheCopy).catch(cacheError =>
+                  console.warn("Could not save game part " + i + " to persistent cache.", cacheError)
+                );
+              }
               completedParts++;
               if (status) status.textContent = "Loading game data (" + completedParts + "/" + partCount + ")…";
             }
           };
           // Four parallel requests improve first-load time without flooding mobile Safari.
-          const workerCount = 4;
+          const workerCount = 6;
           await Promise.all(Array.from({ length: workerCount }, () => downloadWorker()));
           if (status) status.textContent = "Preparing game…";
           window.gameUnxUrl = URL.createObjectURL(new Blob(parts, { type: "application/octet-stream" }));
