@@ -581,14 +581,13 @@
    sprintHeld=held;
    sendGameKey("Shift", "ShiftLeft", held?"keydown":"keyup",16);
    $("uy-admin-speed-down").setAttribute("aria-pressed",String(held));
-   $("uy-admin-speed-down").textContent=held?"SPRINT BOOST ACTIVE — RELEASE":"HOLD FOR SPRINT BOOST";
-   $("uy-admin-action-status").textContent=held?"Sprint key held.":"Sprint key released.";
+   $("uy-admin-speed-down").textContent=held?"SUPER SPEED: ON — CLICK TO TURN OFF":"SUPER SPEED: OFF — CLICK TO TURN ON";
+   $("uy-admin-action-status").textContent=held?"Super speed enabled. Click again to turn it off.":"Super speed disabled.";
  }
  const speedButton=$("uy-admin-speed-down");
- speedButton.addEventListener("pointerdown",e=>{e.preventDefault();setSprint(true);});
- ["pointerup","pointercancel","lostpointercapture"].forEach(name=>speedButton.addEventListener(name,()=>{if(sprintHeld)setSprint(false);}));
+ speedButton.textContent="SUPER SPEED: OFF — CLICK TO TURN ON";
+ speedButton.addEventListener("click",()=>setSprint(!sprintHeld));
  speedButton.addEventListener("contextmenu",e=>e.preventDefault());
- speedButton.addEventListener("click",e=>e.preventDefault());
  $("uy-admin-noclip").addEventListener("click",()=>{
    // The public Undertale Yellow v1.2.1 decompilation maps debug movement to Shift+F2.
    // This toggle is experimental because the hosted binary may be a different build.
@@ -601,7 +600,6 @@
    $("uy-admin-noclip").textContent=noclipEnabled?"NO-CLIP: TOGGLE OFF":"TOGGLE NO-CLIP (EXPERIMENTAL)";
    $("uy-admin-action-status").textContent="Sent Shift+F2. If this build has the debug-movement hotkey, no-clip has toggled.";
  });
- window.addEventListener("pointerup",()=>{if(sprintHeld)setSprint(false);});
  window.addEventListener("blur",()=>{if(sprintHeld)setSprint(false);});
  $("uy-admin-fullscreen").addEventListener("click",async()=>{
    try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();$("uy-admin-action-status").textContent="Fullscreen setting updated.";}
