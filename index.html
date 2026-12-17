@@ -479,11 +479,11 @@
 #uy-admin-login button{padding:11px 14px;margin:4px;background:#5b4500;color:white;border:1px solid #f4d35e;border-radius:6px;font-weight:bold}
 #uy-admin-button{position:fixed;right:12px;top:12px;z-index:2147483001;display:none;background:#5b4500;color:#fff;border:2px solid #f4d35e;border-radius:8px;padding:12px;font:bold 14px monospace;box-shadow:0 3px 12px #000b}
 #uy-admin-panel{position:fixed;inset:0;z-index:999997;display:none;background:#000e;color:white;font-family:monospace;align-items:center;justify-content:center;padding:20px}
-#uy-admin-panel .card{background:#111;border:2px solid #f4d35e;border-radius:10px;padding:20px;max-width:420px;width:100%;max-height:85vh;overflow:auto}#uy-admin-panel .uy-admin-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}#uy-admin-panel button{padding:11px 12px;margin:4px;background:#5b4500;color:white;border:1px solid #f4d35e;border-radius:6px;font-weight:bold}#uy-admin-panel p{line-height:1.5}
+#uy-admin-panel .card{background:#111;border:2px solid #f4d35e;border-radius:10px;padding:20px;max-width:420px;width:100%;max-height:85vh;overflow:auto}#uy-admin-panel .uy-admin-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}#uy-admin-panel button{padding:11px 12px;margin:4px;background:#5b4500;color:white;border:1px solid #f4d35e;border-radius:6px;font-weight:bold}#uy-admin-panel p{line-height:1.5}#uy-admin-panel button:active{filter:brightness(1.35)}#uy-admin-panel button[aria-pressed="true"]{background:#8a6a13;outline:2px solid #f4d35e}
 </style>
 <div id="uy-admin-login"><div class="card"><h2>OWNER LOGIN</h2><p>Private admin access</p><input id="uy-admin-password" type="password" autocomplete="current-password" placeholder="Admin password"><div><button id="uy-admin-login-submit">UNLOCK</button><button id="uy-admin-login-cancel">CANCEL</button></div><p id="uy-admin-login-status"></p></div></div>
 <button id="uy-admin-button" type="button">ADMIN PANEL</button>
-<div id="uy-admin-panel"><div class="card"><h2>UNDERTALE YELLOW ADMIN</h2><p id="uy-admin-session-status">Owner session active.</p><div class="uy-admin-actions"><button id="uy-admin-game-reload">RELOAD GAME</button><button id="uy-admin-touch-toggle">HIDE TOUCH CONTROLS</button><button id="uy-admin-fullscreen">FULLSCREEN</button></div><p id="uy-admin-action-status" role="status">Ready.</p><button id="uy-admin-logout">LOG OUT</button><button id="uy-admin-panel-close">CLOSE</button></div></div>
+<div id="uy-admin-panel"><div class="card"><h2>UNDERTALE YELLOW ADMIN</h2><p id="uy-admin-session-status">Owner session active.</p><div class="uy-admin-actions"><button id="uy-admin-game-reload">RELOAD GAME</button><button id="uy-admin-touch-toggle">HIDE TOUCH CONTROLS</button><button id="uy-admin-fullscreen">FULLSCREEN</button><button id="uy-admin-speed-down" aria-pressed="false">HOLD FOR SPRINT BOOST</button><button id="uy-admin-noclip" aria-pressed="false">TOGGLE NO-CLIP (EXPERIMENTAL)</button></div><p id="uy-admin-action-status" role="status">Ready.</p><button id="uy-admin-logout">LOG OUT</button><button id="uy-admin-panel-close">CLOSE</button></div></div>
 <script>
 (() => {
  const API="https://undertale-yellow-admin-auth.onrender.com";
@@ -521,6 +521,44 @@
    $("uy-admin-touch-toggle").textContent=hide?"SHOW TOUCH CONTROLS":"HIDE TOUCH CONTROLS";
    $("uy-admin-action-status").textContent=hide?"Touch controls hidden.":"Touch controls visible.";
  });
+ // These controls send the game's normal keyboard inputs; no game data or save files are patched.
+ const gameCanvas=$("canvas");
+ let sprintHeld=false, noclipEnabled=false;
+ function sendGameKey(key,code,type,keyCode){
+   if(!gameCanvas)return false;
+   const target=gameCanvas;
+   try{target.focus({preventScroll:true});}catch(_){target.focus();}
+   const ev=new KeyboardEvent(type,{key,code,bubbles:true,cancelable:true,composed:true});
+   try{Object.defineProperty(ev,"keyCode",{get:()=>keyCode});Object.defineProperty(ev,"which",{get:()=>keyCode});}catch(_){}
+   target.dispatchEvent(ev);
+   return true;
+ }
+ function setSprint(held){
+   sprintHeld=held;
+   sendGameKey("Shift", "ShiftLeft", held?"keydown":"keyup",16);
+   $("uy-admin-speed-down").setAttribute("aria-pressed",String(held));
+   $("uy-admin-speed-down").textContent=held?"SPRINT BOOST ACTIVE — RELEASE":"HOLD FOR SPRINT BOOST";
+   $("uy-admin-action-status").textContent=held?"Sprint key held.":"Sprint key released.";
+ }
+ const speedButton=$("uy-admin-speed-down");
+ speedButton.addEventListener("pointerdown",e=>{e.preventDefault();setSprint(true);});
+ ["pointerup","pointercancel","lostpointercapture"].forEach(name=>speedButton.addEventListener(name,()=>{if(sprintHeld)setSprint(false);}));
+ speedButton.addEventListener("contextmenu",e=>e.preventDefault());
+ speedButton.addEventListener("click",e=>e.preventDefault());
+ $("uy-admin-noclip").addEventListener("click",()=>{
+   // The public Undertale Yellow v1.2.1 decompilation maps debug movement to Shift+F2.
+   // This toggle is experimental because the hosted binary may be a different build.
+   sendGameKey("Shift","ShiftLeft","keydown",16);
+   sendGameKey("F2","F2","keydown",113);
+   sendGameKey("F2","F2","keyup",113);
+   sendGameKey("Shift","ShiftLeft","keyup",16);
+   noclipEnabled=!noclipEnabled;
+   $("uy-admin-noclip").setAttribute("aria-pressed",String(noclipEnabled));
+   $("uy-admin-noclip").textContent=noclipEnabled?"NO-CLIP: TOGGLE OFF":"TOGGLE NO-CLIP (EXPERIMENTAL)";
+   $("uy-admin-action-status").textContent="Sent Shift+F2. If this build has the debug-movement hotkey, no-clip has toggled.";
+ });
+ window.addEventListener("pointerup",()=>{if(sprintHeld)setSprint(false);});
+ window.addEventListener("blur",()=>{if(sprintHeld)setSprint(false);});
  $("uy-admin-fullscreen").addEventListener("click",async()=>{
    try{if(!document.fullscreenElement)await document.documentElement.requestFullscreen();else await document.exitFullscreen();$("uy-admin-action-status").textContent="Fullscreen setting updated.";}
    catch(e){$("uy-admin-action-status").textContent="Fullscreen is not available in this browser.";}
