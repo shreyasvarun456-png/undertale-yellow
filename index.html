@@ -604,36 +604,5 @@
 </style>
 <button id="uy-quit-hint" type="button" aria-label="Open admin panel">B is to quit</button>
 
-<style>
-/* Keep the game viewport at its native aspect ratio instead of stretching on wide screens. */
-#canvas.emscripten{
-  position:fixed!important;
-  left:50%!important;top:50%!important;
-  transform:translate(-50%,-50%)!important;
-  max-width:100vw!important;max-height:100dvh!important;
-  width:auto;height:auto;
-}
-</style>
-<script>
-(() => {
-  const canvas=document.getElementById("canvas");
-  if(!canvas)return;
-  const fitGameViewport=()=>{
-    const w=canvas.width||canvas.clientWidth;
-    const h=canvas.height||canvas.clientHeight;
-    if(!w||!h)return;
-    const scale=Math.min(window.innerWidth/w,window.innerHeight/h);
-    canvas.style.setProperty("width",(w*scale)+"px","important");
-    canvas.style.setProperty("height",(h*scale)+"px","important");
-  };
-  new MutationObserver(fitGameViewport).observe(canvas,{attributes:true,attributeFilter:["width","height"]});
-  window.addEventListener("resize",fitGameViewport,{passive:true});
-  window.addEventListener("orientationchange",()=>setTimeout(fitGameViewport,150));
-  fitGameViewport();
-  setTimeout(fitGameViewport,500);
-  setTimeout(fitGameViewport,1500);
-})();
-</script>
-
 </body>
 </html>
