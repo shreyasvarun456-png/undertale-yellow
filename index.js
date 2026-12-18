@@ -167,14 +167,42 @@
         },
       };
       Module.setStatus("Downloading...");
-      window.onerror = function (event) {
-        // TODO: do not warn on ok events like simulating an infinite loop or exitStatus
-        Module.setStatus("Exception thrown, see JavaScript console");
+      window.onerror = function (message, source, lineno, colno, error) {
+        // Show useful startup diagnostics on-screen instead of hiding the actual error.
+        var details = String(message || "Unknown JavaScript error");
+        if (source) details += "\\nFile: " + source.split("/").pop();
+        if (lineno) details += "\\nLine: " + lineno + (colno ? ", column: " + colno : "");
+        if (error && error.stack) details += "\\n" + String(error.stack).split("\\n").slice(0, 4).join("\\n");
+        console.error("Undertale Yellow runtime error:", message, source, lineno, colno, error);
         spinnerElement.style.display = "none";
+        statusElement.textContent = "GAME ERROR\\n" + details;
+        statusElement.style.whiteSpace = "pre-wrap";
+        statusElement.style.color = "#ffcc55";
+        statusElement.style.background = "#17100a";
+        statusElement.style.padding = "12px";
+        statusElement.style.zIndex = "99999";
+        statusElement.style.position = "relative";
+        statusElement.style.maxWidth = "90vw";
+        statusElement.style.overflowWrap = "anywhere";
         Module.setStatus = function (text) {
           if (text) Module.printErr("[post-exception status] " + text);
         };
+        return false;
       };
+      window.addEventListener("unhandledrejection", function (event) {
+        var reason = event && event.reason;
+        var details = reason && (reason.stack || reason.message) ? (reason.stack || reason.message) : String(reason || "Unknown rejected promise");
+        console.error("Undertale Yellow unhandled promise rejection:", reason);
+        statusElement.textContent = "GAME ERROR\\n" + String(details).split("\\n").slice(0, 6).join("\\n");
+        statusElement.style.whiteSpace = "pre-wrap";
+        statusElement.style.color = "#ffcc55";
+        statusElement.style.background = "#17100a";
+        statusElement.style.padding = "12px";
+        statusElement.style.zIndex = "99999";
+        statusElement.style.position = "relative";
+        statusElement.style.maxWidth = "90vw";
+        statusElement.style.overflowWrap = "anywhere";
+      });
 
       // Route URL GET parameters to argc+argv
       if (typeof window === "object") {
